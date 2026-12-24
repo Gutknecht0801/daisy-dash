@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#f4f1e9">\n<link rel="manifest" href="./manifest.webmanifest">
+<title>Hoodie Runner</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; width:100%; height:100%; overflow:hidden; background:#f4f1e9; font-family:ui-monospace, SFMono-Regular, Menlo, monospace; touch-action:manipulation; }
+  body { display:flex; align-items:center; justify-content:center; padding:env(safe-area-inset-top) 12px env(safe-area-inset-bottom); }
+  #game { width:min(100%, 900px); position:relative; }
+  canvas { display:block; width:100%; aspect-ratio: 16 / 9; border:3px solid #202020; border-radius:12px; background:#f4f1e9; image-rendering:pixelated; touch-action: none; }
+  .hint { text-align:center; margin-top:12px; color:#333; font-size:12px; letter-spacing:.04em; }
+  .controls { display:flex; justify-content:center; gap:10px; margin-top:12px; }
+  button { font: bold 13px ui-monospace, monospace; color:#f8f6ef; background:#202020; border:0; border-radius:8px; padding:12px 18px; }
+  button:active { transform:translateY(1px); }
+  #sound { background:#777; }
+</style>
+</head>
+<body>
+<div id="game">
+  <canvas id="screen" width="800" height="450" aria-label="Hoodie Runner game"></canvas>
+  <div class="hint">TAP THE GAME TO JUMP · AVOID THE CACTI</div>
+  <div class="controls"><button id="start">START / RESTART</button><button id="sound">SOUND: OFF</button></div>
+</div>
+<script>
+(() => {
+  const canvas = document.getElementById('screen'), ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  const W=800,H=450, ground=355;
+  let state='ready', score=0, best=Number(localStorage.getItem('hoodieRunnerBest')||0);
+  let speed=5, frames=0, obstacles=[], clouds=[], sound=false, last=0, raf=0;
+  let jumpY=0, vy=0, runFrame=0, shake=0;
+  const ink='#202020', mid='#777', pale='#c9c7c1', paper='#f4f1e9';
+  function rect(x,y,w,h,c=ink){ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h));}
+  function text(t,x,y,size=22,align='left',color=ink){ctx.fillStyle=color;ctx.font=`bold ${size}px ui-monospace, monospace`;ctx.textAlign=align;ctx.fillText(t,x,y);}
+  function pixelGirl(x,y,frame=0,air=false){
+    // Replaceable character-art function: update this drawing without changing game physics.
+    ctx.save(); ctx.translate(Math.round(x),Math.round(y));
+    const leg=frame%2;
+    // ponytail
+    rect(8,9,10,9,ink); rect(3,13,8,8,ink); rect(0,18,7,7,mid); rect(8,6,10,5,mid);
+    // hair and face
+    rect(12,3,24,23,ink); rect(16,7,18,16,'#e8e6df'); rect(31,13,3,3,ink);
+    rect(13,2,20,6,ink); rect(8,8,8,12,ink); rect(11,18,6,8,ink);
+    // neck and hoodie
+    rect(20,25,10,5,mid); rect(13,29,24,18,ink); rect(17,31,16,12,mid);
+    rect(11,32,7,12,ink); rect(35,32,8,12,ink); rect(20,34,2,7,pale);
+    // hoodie pocket
+    rect(21,40,10,3,pale);
+    // arms
+    rect(8,34,8,6,mid); rect(37,34,8,6,mid);
+    // legs and shoes
+    if(air){
+      rect(17,47,8,8,ink); rect(24,51,9,5,ink); rect(31,51,8,4,ink); rect(37,52,7,4,mid);
+    } else if(leg===0){
+      rect(17,46,8,11,ink); rect(12,55,12,5,ink); rect(11,58,14,4,mid);
+      rect(29,46,8,8,ink); rect(34,52,10,5,ink); rect(36,55,10,4,mid);
+    } else {
+      rect(17,46,8,8,ink); rect(12,51,11,5,ink); rect(10,54,13,4,mid);
+      rect(29,46,8,11,ink); rect(30,55,12,5,ink); rect(31,58,14,4,mid);
+    }
+    ctx.restore();
+  }
+  function cactus(x,y){
+    rect(x+10,y,10,45,ink); rect(x+2,y+12,8,7,ink); rect(x+2,y+12,5,19,ink);
+    rect(x+20,y+20,8,7,ink); rect(x+23,y+20,5,17,ink); rect(x+10,y,10,5,mid);
+  }
+  function cloud(x,y){rect(x+10,y,34,8,pale);rect(x,y+8,62,9,pale);rect(x+18,y-6,25,8,pale);}
+  function drawBackground(){
+    rect(0,0,W,H,paper);
+    // layered distant hills
+    ctx.fillStyle='#d8d6d0';
+    ctx.beginPath();ctx.moveTo(0,300);ctx.lineTo(90,220);ctx.lineTo(160,286);ctx.lineTo(270,190);ctx.lineTo(370,290);ctx.lineTo(490,215);ctx.lineTo(610,292);ctx.lineTo(710,205);ctx.lineTo(800,280);ctx.lineTo(800,355);ctx.lineTo(0,355);ctx.fill();
+    ctx.fillStyle='#e5e3dd';
+    ctx.beginPath();ctx.moveTo(0,330);ctx.lineTo(130,270);ctx.lineTo(220,320);ctx.lineTo(360,250);ctx.lineTo(470,325);ctx.lineTo(620,260);ctx.lineTo(800,320);ctx.lineTo(800,355);ctx.lineTo(0,355);ctx.fill();
+    clouds.forEach(c=>cloud(c.x,c.y));
+    rect(0,ground,W,3,ink); rect(0,ground+3,W,H-ground-3,'#e1dfd9');
+    for(let i=0;i<30;i++){let x=(i*83-(frames*speed*.65)%83);rect(x,ground+17+(i%3)*11,7,3,i%2?mid:pale);}
+    cactus(90,ground-43); cactus(560,ground-43);
+  }
+  function drawHUD(){
+    text(`SCORE ${Math.floor(score)}`,24,38,22);
+    text(`BEST ${best}`,W-24,38,22,'right');
+  }
+  function draw(){
+    ctx.clearRect(0,0,W,H); drawBackground(); drawHUD();
+    // obstacles
+    obstacles.forEach(o=>{ if(o.type==='cactus') cactus(o.x,ground-43); else {rect(o.x,ground-23,38,23,mid);rect(o.x+6,ground-29,25,8,ink);rect(o.x+11,ground-21,8,5,pale);} });
+    pixelGirl(145,ground-64-jumpY,Math.floor(runFrame/7),jumpY>0);
+    if(state==='ready'||state==='over'){
+      rect(0,0,W,H,'rgba(244,241,233,.55)');
+      if(state==='ready'){
+        text('HOODIE RUNNER',W/2,155,36,'center');
+        text('TAP TO JUMP',W/2,210,24,'center');
+        text('DODGE THE CACTI',W/2,245,15,'center',mid);
+        text('PRESS START TO PLAY',W/2,300,14,'center');
+      } else {
+        text('GAME OVER',W/2,160,40,'center');
+        text(`SCORE ${Math.floor(score)}   ·   BEST ${best}`,W/2,205,19,'center');
+        text('TAP OR PRESS RESTART',W/2,260,16,'center');
+      }
+    }
+  }
+  function startGame(){
+    state='playing'; score=0; speed=5; frames=0; obstacles=[]; clouds=[];
+    jumpY=0;vy=0;runFrame=0; last=performance.now();
+    for(let i=0;i<5;i++) clouds.push({x:i*190+40,y:70+(i%3)*55});
+    cancelAnimationFrame(raf); raf=requestAnimationFrame(loop);
+  }
+  function jump(){
+    if(state==='ready'||state==='over'){startGame();return;}
+    if(jumpY===0){vy=13.5; if(sound) beep();}
+  }
+  function beep(){
+    try{const a=new (window.AudioContext||window.webkitAudioContext)();const o=a.createOscillator(),g=a.createGain();o.connect(g);g.connect(a.destination);o.frequency.value=520;g.gain.value=.035;o.start();o.stop(a.currentTime+.07);}catch(e){}
+  }
+  function loop(now){
+    if(state!=='playing'){draw();return;}
+    const dt=Math.min((now-last)/16.67,2); last=now; frames+=dt; runFrame+=dt;
+    score+=.12*dt; speed=Math.min(10.5,5+score/90);
+    jumpY+=vy*dt; vy-=.72*dt;if(jumpY<0){jumpY=0;vy=0;}
+    clouds.forEach(c=>{c.x-=speed*.22*dt;if(c.x<-80)c.x=W+30;});
+    if(frames%Math.max(35,Math.floor(92-speed*3))<dt){
+      obstacles.push({x:W+10,type:Math.random()<.82?'cactus':'rock'});
+    }
+    obstacles.forEach(o=>o.x-=speed*dt); obstacles=obstacles.filter(o=>o.x>-60);
+    const player={x:145,y:ground-64-jumpY,w:48,h:62};
+    for(const o of obstacles){
+      const ow=o.type==='cactus'?30:38, oh=o.type==='cactus'?45:29, oy=ground-oh;
+      if(player.x+39>o.x+4&&player.x+9<o.x+ow-3&&player.y+player.h-5>oy+4){
+        state='over'; if(Math.floor(score)>best){best=Math.floor(score);localStorage.setItem('hoodieRunnerBest',best);}
+        break;
+      }
+    }
+    draw();
+    if(state==='playing')raf=requestAnimationFrame(loop);
+  }
+  canvas.addEventListener('pointerdown',e=>{e.preventDefault();jump();});
+  document.getElementById('start').addEventListener('click',startGame);
+  document.getElementById('sound').addEventListener('click',e=>{sound=!sound;e.target.textContent='SOUND: '+(sound?'ON':'OFF');});
+  window.addEventListener('keydown',e=>{if(e.code==='Space'||e.code==='ArrowUp'){e.preventDefault();jump();}});
+  draw();
+})();
+</script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+}
+</script>
+</body>
+</html>
