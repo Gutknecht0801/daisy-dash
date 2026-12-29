@@ -3,152 +3,184 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#f4f1e9">\n<link rel="manifest" href="./manifest.webmanifest">
-<title>Hoodie Runner</title>
+<meta name="theme-color" content="#f4f1e9">
+<link rel="manifest" href="./manifest.webmanifest">
+<title>Daisy Dash</title>
 <style>
-  :root { color-scheme: light; }
-  * { box-sizing: border-box; }
-  html, body { margin:0; width:100%; height:100%; overflow:hidden; background:#f4f1e9; font-family:ui-monospace, SFMono-Regular, Menlo, monospace; touch-action:manipulation; }
-  body { display:flex; align-items:center; justify-content:center; padding:env(safe-area-inset-top) 12px env(safe-area-inset-bottom); }
-  #game { width:min(100%, 900px); position:relative; }
-  canvas { display:block; width:100%; aspect-ratio: 16 / 9; border:3px solid #202020; border-radius:12px; background:#f4f1e9; image-rendering:pixelated; touch-action: none; }
-  .hint { text-align:center; margin-top:12px; color:#333; font-size:12px; letter-spacing:.04em; }
-  .controls { display:flex; justify-content:center; gap:10px; margin-top:12px; }
-  button { font: bold 13px ui-monospace, monospace; color:#f8f6ef; background:#202020; border:0; border-radius:8px; padding:12px 18px; }
-  button:active { transform:translateY(1px); }
-  #sound { background:#777; }
+:root{color-scheme:light}*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#f4f1e9;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;touch-action:manipulation}
+body{display:flex;align-items:center;justify-content:center;padding:env(safe-area-inset-top) 12px env(safe-area-inset-bottom)}
+#game{width:min(100%,900px);position:relative}
+canvas{display:block;width:100%;aspect-ratio:16/9;border:3px solid #202020;border-radius:12px;background:#f4f1e9;image-rendering:pixelated;touch-action:none}
+.hint{text-align:center;margin-top:12px;color:#333;font-size:12px;letter-spacing:.04em}
+.controls{display:flex;justify-content:center;gap:10px;margin-top:12px}
+button{font:bold 13px ui-monospace,monospace;color:#f8f6ef;background:#202020;border:0;border-radius:8px;padding:12px 18px}
+button:active{transform:translateY(1px)}#sound{background:#777}
 </style>
 </head>
 <body>
 <div id="game">
-  <canvas id="screen" width="800" height="450" aria-label="Hoodie Runner game"></canvas>
-  <div class="hint">TAP THE GAME TO JUMP · AVOID THE CACTI</div>
-  <div class="controls"><button id="start">START / RESTART</button><button id="sound">SOUND: OFF</button></div>
+<canvas id="screen" width="800" height="450" aria-label="Daisy Dash game"></canvas>
+<div class="hint">TAP TO JUMP · DODGE THE CACTUSES AND CHARGING BULLS</div>
+<div class="controls"><button id="start">START / RESTART</button><button id="sound">SOUND: OFF</button></div>
 </div>
 <script>
+
 (() => {
-  const canvas = document.getElementById('screen'), ctx = canvas.getContext('2d');
-  ctx.imageSmoothingEnabled = false;
-  const W=800,H=450, ground=355;
-  let state='ready', score=0, best=Number(localStorage.getItem('hoodieRunnerBest')||0);
-  let speed=5, frames=0, obstacles=[], clouds=[], sound=false, last=0, raf=0;
-  let jumpY=0, vy=0, runFrame=0, shake=0;
-  const ink='#202020', mid='#777', pale='#c9c7c1', paper='#f4f1e9';
-  function rect(x,y,w,h,c=ink){ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h));}
-  function text(t,x,y,size=22,align='left',color=ink){ctx.fillStyle=color;ctx.font=`bold ${size}px ui-monospace, monospace`;ctx.textAlign=align;ctx.fillText(t,x,y);}
-  function pixelGirl(x,y,frame=0,air=false){
-    // Replaceable character-art function: update this drawing without changing game physics.
-    ctx.save(); ctx.translate(Math.round(x),Math.round(y));
-    const leg=frame%2;
-    // ponytail
-    rect(8,9,10,9,ink); rect(3,13,8,8,ink); rect(0,18,7,7,mid); rect(8,6,10,5,mid);
-    // hair and face
-    rect(12,3,24,23,ink); rect(16,7,18,16,'#e8e6df'); rect(31,13,3,3,ink);
-    rect(13,2,20,6,ink); rect(8,8,8,12,ink); rect(11,18,6,8,ink);
-    // neck and hoodie
-    rect(20,25,10,5,mid); rect(13,29,24,18,ink); rect(17,31,16,12,mid);
-    rect(11,32,7,12,ink); rect(35,32,8,12,ink); rect(20,34,2,7,pale);
-    // hoodie pocket
-    rect(21,40,10,3,pale);
-    // arms
-    rect(8,34,8,6,mid); rect(37,34,8,6,mid);
-    // legs and shoes
-    if(air){
-      rect(17,47,8,8,ink); rect(24,51,9,5,ink); rect(31,51,8,4,ink); rect(37,52,7,4,mid);
-    } else if(leg===0){
-      rect(17,46,8,11,ink); rect(12,55,12,5,ink); rect(11,58,14,4,mid);
-      rect(29,46,8,8,ink); rect(34,52,10,5,ink); rect(36,55,10,4,mid);
-    } else {
-      rect(17,46,8,8,ink); rect(12,51,11,5,ink); rect(10,54,13,4,mid);
-      rect(29,46,8,11,ink); rect(30,55,12,5,ink); rect(31,58,14,4,mid);
-    }
-    ctx.restore();
+ const canvas=document.getElementById('screen'),ctx=canvas.getContext('2d');ctx.imageSmoothingEnabled=false;
+ const W=800,H=450,ground=355,ink='#202020',mid='#777',pale='#c9c7c1',paper='#f4f1e9';
+ const savedBest=Math.max(Number(localStorage.getItem('DaisyDashBest')||0),Number(localStorage.getItem('hoodieRunnerBest')||0));
+ let state='ready',score=0,best=savedBest,speed=5,frames=0,obstacles=[],clouds=[],sound=false,last=0,raf=0,jumpY=0,vy=0,runFrame=0,shake=0,spawnIn=80,landFrames=0;
+ const spriteFiles={
+  run:['run_01.png','run_02.png','run_03.png','run_04.png','run_05.png'],
+  jump:['jump_01.png','jump_02.png','jump_03.png'],
+  land:['crouch_01.png','crouch_02.png','crouch_03.png','crouch_04.png']
+ };
+ const sprites={run:[],jump:[],land:[]};
+ function loadSprites(){
+  for(const group of Object.keys(spriteFiles)){
+   sprites[group]=spriteFiles[group].map(file=>{const img=new Image();img.src='./assets/'+file;return img;});
   }
-  function cactus(x,y){
-    rect(x+10,y,10,45,ink); rect(x+2,y+12,8,7,ink); rect(x+2,y+12,5,19,ink);
-    rect(x+20,y+20,8,7,ink); rect(x+23,y+20,5,17,ink); rect(x+10,y,10,5,mid);
+ }
+ loadSprites();
+ function rect(x,y,w,h,c=ink){ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h));}
+ function text(t,x,y,size=22,align='left',color=ink){ctx.fillStyle=color;ctx.font=`bold ${size}px ui-monospace,monospace`;ctx.textAlign=align;ctx.fillText(t,x,y);}
+ function cloud(x,y){rect(x+10,y,34,8,pale);rect(x,y+8,62,9,pale);rect(x+18,y-6,25,8,pale);}
+ function mesaLayer(offset,y,color,peaks){
+  ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(0,ground);
+  for(let i=0;i<peaks.length;i++){const p=peaks[i],x=p[0]-offset;ctx.lineTo(x,y+p[1]);}
+  ctx.lineTo(W,ground);ctx.closePath();ctx.fill();
+ }
+ function hill(points,color,offset=0){
+  ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(0,H);
+  for(let i=0;i<points.length;i++){const [x,y]=points[i];ctx.lineTo(x-offset,y);}
+  ctx.lineTo(W,H);ctx.closePath();ctx.fill();
+ }
+ function backgroundCactus(x,y,scale,color){
+  ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);ctx.fillStyle=color;
+  // Simple distant saguaro silhouette.
+  ctx.fillRect(12,0,7,34);ctx.fillRect(5,11,7,5);ctx.fillRect(5,11,4,15);
+  ctx.fillRect(19,17,7,5);ctx.fillRect(22,17,4,12);ctx.restore();
+ }
+ function drawBackground(){
+  // Warm sunset sky, echoing the supplied desert reference.
+  const sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#f2a77d');sky.addColorStop(.48,'#c77d70');sky.addColorStop(1,'#70434a');
+  ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+  // Distant mesas: broad, flat-topped silhouettes.
+  hill([[0,240],[42,224],[65,176],[91,166],[100,104],[125,104],[140,84],[196,84],[210,102],[244,102],[260,92],[279,96],[294,112],[330,118],[330,212],[380,236],[430,255],[500,266],[560,255],[620,236],[680,226],[730,238],[800,224]],'#89504e',(frames*speed*.035)%800);
+  hill([[0,270],[85,250],[140,230],[210,226],[270,244],[350,260],[420,246],[500,230],[580,240],[650,258],[720,250],[800,238]],'#a65d55',(frames*speed*.055)%800);
+  // Rolling hills in overlapping bands create depth.
+  hill([[0,290],[70,250],[130,260],[205,292],[280,276],[360,246],[440,255],[520,288],[600,270],[680,245],[750,262],[800,280]],'#714348',(frames*speed*.08)%800);
+  hill([[0,324],[80,286],[150,296],[230,324],[310,302],[390,278],[470,292],[550,324],[630,300],[710,280],[800,300]],'#5a363d',(frames*speed*.11)%800);
+  // Sun and small cacti scattered along the distant ridgelines.
+  ctx.fillStyle='#f4c09a';ctx.beginPath();ctx.arc(675,94,30,0,Math.PI*2);ctx.fill();
+  [[65,246,.8],[190,260,.65],[292,225,.72],[405,245,.55],[535,250,.72],[735,238,.8]].forEach(v=>backgroundCactus(v[0],v[1],v[2],'#704348'));
+  [[30,302,1.0],[250,318,.85],[465,300,.9],[690,306,.8]].forEach(v=>backgroundCactus(v[0],v[1],v[2],'#4b3037'));
+  clouds.forEach(c=>cloud(c.x,c.y));
+  // Dark foreground ridge, like the reference image.
+  hill([[0,365],[45,350],[105,356],[165,338],[225,354],[290,346],[360,360],[425,342],[490,355],[555,344],[620,360],[690,345],[750,358],[800,348]],'#30252a');
+  rect(0,ground,W,3,'#211d20');rect(0,ground+3,W,H-ground-3,'#30252a');
+  for(let i=0;i<32;i++){let x=(i*83-(frames*speed*.72)%83);rect(x,ground+17+(i%3)*11,7,3,i%2?'#6b4b4b':'#8a6260');}
+ }
+ function cactus(x,y,scale=1){
+  ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);
+  // Larger, unmistakable saguaro obstacle with rounded-looking pixel steps.
+  rect(17,0,15,66,ink);rect(12,0,25,8,ink);
+  rect(3,22,14,9,ink);rect(3,22,9,29,ink);rect(3,44,19,9,ink);
+  rect(32,34,14,9,ink);rect(37,34,9,26,ink);rect(24,52,22,9,ink);
+  rect(18,0,13,5,mid);rect(6,25,6,5,mid);
+  ctx.restore();
+ }
+ function bull(x,y,phase=0){
+  ctx.save();ctx.translate(x,y);const bob=Math.sin(phase)*1.8;
+  // Side-on charging bull facing left: shoulder hump, lowered head, horns and tail.
+  // Tail flicks behind the body.
+  const tail=Math.sin(phase*1.4)*4;
+  rect(54,15+bob,5,18,ink);rect(57,28+bob+tail,5,7,mid);
+  // Broad, muscular body and pronounced shoulder hump.
+  rect(17,13+bob,47,25,ink);rect(24,7+bob,28,10,ink);rect(47,11+bob,15,26,ink);
+  // Neck and lowered head toward the left.
+  rect(7,19+bob,20,20,ink);rect(0,27+bob,17,13,ink);rect(0,34+bob,19,7,mid);
+  // Two upward/outward horns and ears.
+  rect(7,13+bob,5,9,ink);rect(2,8+bob,7,6,ink);rect(16,14+bob,5,7,ink);rect(20,10+bob,6,5,ink);
+  // Eye and nostril.
+  rect(8,25+bob,3,3,paper);rect(2,36+bob,3,3,ink);
+  // Four articulated legs, alternating as the bull charges.
+  const stride=Math.sin(phase*1.7);
+  const frontA=stride>0?7:13,frontB=stride>0?13:7,backA=stride>0?12:6,backB=stride>0?6:12;
+  rect(19,35+bob,7,frontA,ink);rect(29,35+bob,7,frontB,ink);
+  rect(49,35+bob,7,backA,ink);rect(58,35+bob,7,backB,ink);
+  rect(18,35+bob+frontA,9,4,mid);rect(28,35+bob+frontB,9,4,mid);
+  rect(48,35+bob+backA,9,4,mid);rect(57,35+bob+backB,9,4,mid);
+  ctx.restore();
+ }
+ function drawPlayer(){
+  const airborne=jumpY>8;
+  let group='run',idx=Math.floor(runFrame/5)%sprites.run.length;
+  if(airborne){group='jump';idx=Math.min(sprites.jump.length-1,Math.floor((jumpY/105)*sprites.jump.length));}
+  else if(landFrames>0){group='land';idx=Math.min(sprites.land.length-1,Math.floor((12-landFrames)/3));}
+  const img=sprites[group][idx];
+  // Align each cropped pose to a consistent ground baseline and fit to a common height.
+  if(img&&img.complete&&img.naturalWidth){
+   const maxH=108,maxW=82,scale=Math.min(maxH/img.naturalHeight,maxW/img.naturalWidth);
+   const dw=img.naturalWidth*scale,dh=img.naturalHeight*scale;
+   ctx.drawImage(img,Math.round(139+(78-dw)/2),Math.round(ground-jumpY-dh),Math.round(dw),Math.round(dh));
+  }else{
+   // Safe fallback while image assets load.
+   rect(151,ground-62-jumpY,38,58,ink);rect(160,ground-86-jumpY,28,27,mid);
   }
-  function cloud(x,y){rect(x+10,y,34,8,pale);rect(x,y+8,62,9,pale);rect(x+18,y-6,25,8,pale);}
-  function drawBackground(){
-    rect(0,0,W,H,paper);
-    // layered distant hills
-    ctx.fillStyle='#d8d6d0';
-    ctx.beginPath();ctx.moveTo(0,300);ctx.lineTo(90,220);ctx.lineTo(160,286);ctx.lineTo(270,190);ctx.lineTo(370,290);ctx.lineTo(490,215);ctx.lineTo(610,292);ctx.lineTo(710,205);ctx.lineTo(800,280);ctx.lineTo(800,355);ctx.lineTo(0,355);ctx.fill();
-    ctx.fillStyle='#e5e3dd';
-    ctx.beginPath();ctx.moveTo(0,330);ctx.lineTo(130,270);ctx.lineTo(220,320);ctx.lineTo(360,250);ctx.lineTo(470,325);ctx.lineTo(620,260);ctx.lineTo(800,320);ctx.lineTo(800,355);ctx.lineTo(0,355);ctx.fill();
-    clouds.forEach(c=>cloud(c.x,c.y));
-    rect(0,ground,W,3,ink); rect(0,ground+3,W,H-ground-3,'#e1dfd9');
-    for(let i=0;i<30;i++){let x=(i*83-(frames*speed*.65)%83);rect(x,ground+17+(i%3)*11,7,3,i%2?mid:pale);}
-    cactus(90,ground-43); cactus(560,ground-43);
+ }
+ function drawHUD(){text(`SCORE ${Math.floor(score)}`,24,38,22);text(`BEST ${best}`,W-24,38,22,'right');}
+ function draw(){
+  ctx.clearRect(0,0,W,H);drawBackground();drawHUD();
+  obstacles.forEach(o=>{if(o.type==='cactus')cactus(o.x,ground-66);else bull(o.x,ground-48,frames*.22);});
+  drawPlayer();
+  if(state==='ready'||state==='over'){
+   rect(0,0,W,H,'rgba(244,241,233,.55)');
+   if(state==='ready'){text('DAISY DASH',W/2,155,40,'center');text('TAP TO JUMP',W/2,210,24,'center');text('DODGE THE CACTUSES AND BULLS',W/2,245,15,'center',mid);text('PRESS START TO PLAY',W/2,300,14,'center');}
+   else{text('GAME OVER',W/2,160,40,'center');text(`SCORE ${Math.floor(score)}   ·   BEST ${best}`,W/2,205,19,'center');text('TAP OR PRESS RESTART',W/2,260,16,'center');}
   }
-  function drawHUD(){
-    text(`SCORE ${Math.floor(score)}`,24,38,22);
-    text(`BEST ${best}`,W-24,38,22,'right');
+ }
+ function startGame(){
+  state='playing';score=0;speed=5;frames=0;obstacles=[];clouds=[];jumpY=0;vy=0;runFrame=0;landFrames=0;spawnIn=78;last=performance.now();
+  for(let i=0;i<5;i++)clouds.push({x:i*190+40,y:70+(i%3)*55});
+  cancelAnimationFrame(raf);raf=requestAnimationFrame(loop);
+ }
+ function jump(){if(state==='ready'||state==='over'){startGame();return;}if(jumpY===0){vy=13.5;if(sound)beep();}}
+ function beep(){try{const a=new(window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.connect(g);g.connect(a.destination);o.frequency.value=520;g.gain.value=.035;o.start();o.stop(a.currentTime+.07);}catch(e){}}
+ function loop(now){
+  if(state!=='playing'){draw();return;}
+  const dt=Math.min((now-last)/16.67,2);last=now;frames+=dt;runFrame+=dt;score+=.12*dt;speed=Math.min(10.5,5+score/90);
+  const wasAirborne=jumpY>0;jumpY+=vy*dt;vy-=.72*dt;if(jumpY<0){jumpY=0;vy=0;if(wasAirborne)landFrames=12;}if(landFrames>0)landFrames=Math.max(0,landFrames-dt);
+  clouds.forEach(c=>{c.x-=speed*.22*dt;if(c.x<-80)c.x=W+30;});
+  spawnIn-=dt;
+  if(spawnIn<=0){
+   const type=(score>18&&Math.random()<.25)?'bull':'cactus';
+   obstacles.push({x:W+20,type,phase:0});
+   // Bulls move faster and appear less often, with fair recovery space.
+   spawnIn=(type==='bull'?118:78)+Math.random()*42-speed*1.5;
   }
-  function draw(){
-    ctx.clearRect(0,0,W,H); drawBackground(); drawHUD();
-    // obstacles
-    obstacles.forEach(o=>{ if(o.type==='cactus') cactus(o.x,ground-43); else {rect(o.x,ground-23,38,23,mid);rect(o.x+6,ground-29,25,8,ink);rect(o.x+11,ground-21,8,5,pale);} });
-    pixelGirl(145,ground-64-jumpY,Math.floor(runFrame/7),jumpY>0);
-    if(state==='ready'||state==='over'){
-      rect(0,0,W,H,'rgba(244,241,233,.55)');
-      if(state==='ready'){
-        text('HOODIE RUNNER',W/2,155,36,'center');
-        text('TAP TO JUMP',W/2,210,24,'center');
-        text('DODGE THE CACTI',W/2,245,15,'center',mid);
-        text('PRESS START TO PLAY',W/2,300,14,'center');
-      } else {
-        text('GAME OVER',W/2,160,40,'center');
-        text(`SCORE ${Math.floor(score)}   ·   BEST ${best}`,W/2,205,19,'center');
-        text('TAP OR PRESS RESTART',W/2,260,16,'center');
-      }
-    }
+  obstacles.forEach(o=>{o.x-=(speed*(o.type==='bull'?1.22:1))*dt;o.phase+=dt;});
+  obstacles=obstacles.filter(o=>o.x>-100);
+  const px=145,py=ground-100-jumpY;
+  for(const o of obstacles){
+   const ow=o.type==='cactus'?46:64,oh=o.type==='cactus'?66:48,oy=ground-oh;
+   const playerLeft=px+12,playerRight=px+64,playerBottom=ground-jumpY-4;
+   if(playerRight>o.x+5&&playerLeft<o.x+ow-4&&playerBottom>oy+5){
+    state='over';if(Math.floor(score)>best){best=Math.floor(score);localStorage.setItem('DaisyDashBest',best);localStorage.setItem('hoodieRunnerBest',best);}break;
+   }
   }
-  function startGame(){
-    state='playing'; score=0; speed=5; frames=0; obstacles=[]; clouds=[];
-    jumpY=0;vy=0;runFrame=0; last=performance.now();
-    for(let i=0;i<5;i++) clouds.push({x:i*190+40,y:70+(i%3)*55});
-    cancelAnimationFrame(raf); raf=requestAnimationFrame(loop);
-  }
-  function jump(){
-    if(state==='ready'||state==='over'){startGame();return;}
-    if(jumpY===0){vy=13.5; if(sound) beep();}
-  }
-  function beep(){
-    try{const a=new (window.AudioContext||window.webkitAudioContext)();const o=a.createOscillator(),g=a.createGain();o.connect(g);g.connect(a.destination);o.frequency.value=520;g.gain.value=.035;o.start();o.stop(a.currentTime+.07);}catch(e){}
-  }
-  function loop(now){
-    if(state!=='playing'){draw();return;}
-    const dt=Math.min((now-last)/16.67,2); last=now; frames+=dt; runFrame+=dt;
-    score+=.12*dt; speed=Math.min(10.5,5+score/90);
-    jumpY+=vy*dt; vy-=.72*dt;if(jumpY<0){jumpY=0;vy=0;}
-    clouds.forEach(c=>{c.x-=speed*.22*dt;if(c.x<-80)c.x=W+30;});
-    if(frames%Math.max(35,Math.floor(92-speed*3))<dt){
-      obstacles.push({x:W+10,type:Math.random()<.82?'cactus':'rock'});
-    }
-    obstacles.forEach(o=>o.x-=speed*dt); obstacles=obstacles.filter(o=>o.x>-60);
-    const player={x:145,y:ground-64-jumpY,w:48,h:62};
-    for(const o of obstacles){
-      const ow=o.type==='cactus'?30:38, oh=o.type==='cactus'?45:29, oy=ground-oh;
-      if(player.x+39>o.x+4&&player.x+9<o.x+ow-3&&player.y+player.h-5>oy+4){
-        state='over'; if(Math.floor(score)>best){best=Math.floor(score);localStorage.setItem('hoodieRunnerBest',best);}
-        break;
-      }
-    }
-    draw();
-    if(state==='playing')raf=requestAnimationFrame(loop);
-  }
-  canvas.addEventListener('pointerdown',e=>{e.preventDefault();jump();});
-  document.getElementById('start').addEventListener('click',startGame);
-  document.getElementById('sound').addEventListener('click',e=>{sound=!sound;e.target.textContent='SOUND: '+(sound?'ON':'OFF');});
-  window.addEventListener('keydown',e=>{if(e.code==='Space'||e.code==='ArrowUp'){e.preventDefault();jump();}});
-  draw();
+  draw();if(state==='playing')raf=requestAnimationFrame(loop);
+ }
+ canvas.addEventListener('pointerdown',e=>{e.preventDefault();jump();});
+ document.getElementById('start').addEventListener('click',startGame);
+ document.getElementById('sound').addEventListener('click',e=>{sound=!sound;e.target.textContent='SOUND: '+(sound?'ON':'OFF');});
+ window.addEventListener('keydown',e=>{if(e.code==='Space'||e.code==='ArrowUp'){e.preventDefault();jump();}});
+ draw();
 })();
+
 </script>
 <script>
-if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
-}
+if('serviceWorker'in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));}
 </script>
-</body>
-</html>
+</body></html>

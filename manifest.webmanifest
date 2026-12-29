@@ -1,10 +1,10 @@
 {
-  "name": "Hoodie Runner",
-  "short_name": "Hoodie Runner",
+  "name": "Daisy Dash",
+  "short_name": "Daisy Dash",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "background_color": "#f4f1e9",
   "theme_color": "#f4f1e9",
-  "description": "A monochrome pixel-art endless runner."
+  "description": "A monochrome pixel-art desert endless runner."
 }

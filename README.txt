@@ -1,19 +1,10 @@
-HOODIE RUNNER — iPhone PWA starter
+DAISY DASH — TEST BUILD
 
-This package is the current HTML game prototype prepared for installation as a Progressive Web App.
-It must be hosted from an HTTPS website before iPhone Add to Home Screen installation and offline caching will work.
+A monochrome pixel-art endless runner for mobile browsers and iPhone Home Screen use.
 
-QUICK ROUTE USING GITHUB PAGES
-1. On your Mac, unzip hoodie_runner_pwa.zip.
-2. Sign in to GitHub and create a new public repository named hoodie-runner.
-3. Upload index.html, manifest.webmanifest, and sw.js to the repository's root.
-4. In the repository, open Settings > Pages.
-5. Under Build and deployment, choose Deploy from a branch, select main and /(root), then Save.
-6. Wait for GitHub Pages to publish the site. Open the published https://...github.io/hoodie-runner/ address in Safari on your iPhone.
-7. In Safari, tap Share > Add to Home Screen. If offered, enable Open as Web App, then tap Add.
-8. Launch Hoodie Runner from the new Home Screen icon. Open it once while online so the offline cache can be installed.
+Controls: tap the game area to jump. Use Start / Restart to begin again. Sound can be toggled.
 
-NOTES
-- The game is still an early prototype; character art and game feel are expected to change.
-- High score uses browser localStorage on that device.
-- PWA installation requires HTTPS hosting; opening index.html directly from Files is not the same.
+This draft preserves the existing hoodieRunnerBest score and also saves to DaisyDashBest.
+The GitHub repository can remain named hoodie-runner; the visible game title is Daisy Dash.
+
+Upload the contents of this folder to the existing GitHub Pages repository only after testing this draft.
