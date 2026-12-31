@@ -37,7 +37,12 @@ button:active{transform:translateY(1px)}button[aria-pressed="false"]{background:
  const canvas=document.getElementById('screen'),ctx=canvas.getContext('2d');ctx.imageSmoothingEnabled=false;
  const W=800,H=450,ground=355,ink='#202020',mid='#777',pale='#c9c7c1',paper='#f4f1e9';
  const savedBest=Math.max(Number(localStorage.getItem('DaisyDashBest')||0),Number(localStorage.getItem('hoodieRunnerBest')||0));
- let state='ready',score=0,best=savedBest,speed=5,frames=0,obstacles=[],clouds=[],sound=localStorage.getItem('DaisyDashSound')!=='off',music=localStorage.getItem('DaisyDashMusic')!=='off',scroll=0,last=0,raf=0,jumpY=0,vy=0,runFrame=0,shake=0,spawnIn=80,landFrames=0;
+ const INITIAL_SPEED=5.5,MAX_SPEED=11.5,MILESTONE_STEP=100,FLASH_FRAMES=42;
+ let nextMilestone=MILESTONE_STEP,scoreFlash=0,pendingObstacle=null;
+ const speedForScore=s=>Math.min(MAX_SPEED,INITIAL_SPEED+s/82);
+ const bullChance=s=>s<=18?0:Math.min(.39,.25+(s-18)/2100);
+ const obstacleMultiplier=type=>type==='bull'?1.22:1;
+ let state='ready',score=0,best=savedBest,speed=INITIAL_SPEED,frames=0,obstacles=[],clouds=[],sound=localStorage.getItem('DaisyDashSound')!=='off',music=localStorage.getItem('DaisyDashMusic')!=='off',scroll=0,last=0,raf=0,jumpY=0,vy=0,runFrame=0,shake=0,spawnIn=80,landFrames=0;
  const spriteFiles={
   run:['run_01.png','run_02.png','run_03.png','run_04.png','run_05.png'],
   jump:['jump_01.png','jump_02.png','jump_03.png'],
@@ -192,7 +197,17 @@ button:active{transform:translateY(1px)}button[aria-pressed="false"]{background:
    rect(151,ground-62-jumpY,38,58,ink);rect(160,ground-86-jumpY,28,27,mid);
   }
  }
- function drawHUD(){text(`SCORE ${Math.floor(score)}`,24,38,22);text(`BEST ${best}`,W-24,38,22,'right');}
+ function drawHUD(){
+  const label=`SCORE ${Math.floor(score)}`;
+  // One brief, fading highlight, not a full-screen flash or strobe.
+  if(scoreFlash>0&&state==='playing'){
+   ctx.save();ctx.font='bold 22px ui-monospace,monospace';
+   const width=ctx.measureText(label).width+16;
+   ctx.globalAlpha=.9*Math.min(1,scoreFlash/20);
+   rect(16,13,width,33,'#f4dca1');ctx.restore();
+  }
+  text(label,24,38,22);text(`BEST ${best}`,W-24,38,22,'right');
+ }
  function draw(){
   ctx.clearRect(0,0,W,H);drawBackground();drawHUD();
   obstacles.forEach(o=>{if(o.type==='cactus')cactus(o.x,ground,o.variant);else bull(o.x,ground-48,frames*.22);});
@@ -204,14 +219,14 @@ button:active{transform:translateY(1px)}button[aria-pressed="false"]{background:
   }
  }
  function startGame(){
-  state='playing';score=0;speed=5;frames=0;scroll=0;obstacles=[];clouds=[];jumpY=0;vy=0;runFrame=0;landFrames=0;spawnIn=78;last=performance.now();
+  state='playing';score=0;speed=INITIAL_SPEED;frames=0;scroll=0;obstacles=[];clouds=[];jumpY=0;vy=0;runFrame=0;landFrames=0;spawnIn=72;nextMilestone=MILESTONE_STEP;scoreFlash=0;pendingObstacle=null;stopMilestone();last=performance.now();
   for(let i=0;i<5;i++)clouds.push({x:i*190+40,y:70+(i%3)*55});
   unlockAudio();syncMusic(true);cancelAnimationFrame(raf);raf=requestAnimationFrame(loop);
  }
  // One Web Audio graph for both sounds: volume controls also work on iOS.
- const MUSIC_GAIN=.25,JUMP_GAIN=.8;
- let audioCtx=null,musicNode=null,musicGain=null,jumpGain=null,audioBuffers={},audioLoads=null;
- const audioFiles={music:'./assets/mellow-guitar.mp3',jump:'./assets/cute-jump.wav'};
+ const MUSIC_GAIN=.25,JUMP_GAIN=.8,MILESTONE_GAIN=.85;
+ let audioCtx=null,musicNode=null,musicGain=null,jumpGain=null,milestoneGain=null,milestoneNode=null,audioBuffers={},audioLoads=null;
+ const audioFiles={music:'./assets/mellow-guitar.mp3',jump:'./assets/cute-jump.wav',milestone:'./assets/milestone-chime.mp3'};
  const audioBytes=Object.fromEntries(Object.entries(audioFiles).map(([name,url])=>[name,fetch(url).then(r=>{if(!r.ok)throw Error('Audio unavailable');return r.arrayBuffer();}).catch(()=>null)]));
  function unlockAudio(){
   try{
@@ -219,6 +234,7 @@ button:active{transform:translateY(1px)}button[aria-pressed="false"]{background:
     const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
     audioCtx=new AC();musicGain=audioCtx.createGain();musicGain.gain.value=MUSIC_GAIN;musicGain.connect(audioCtx.destination);
     jumpGain=audioCtx.createGain();jumpGain.gain.value=JUMP_GAIN;jumpGain.connect(audioCtx.destination);
+    milestoneGain=audioCtx.createGain();milestoneGain.gain.value=MILESTONE_GAIN;milestoneGain.connect(audioCtx.destination);
     audioLoads=Promise.all(Object.entries(audioBytes).map(async ([name,promise])=>{const bytes=await promise;if(bytes)try{audioBuffers[name]=await audioCtx.decodeAudioData(bytes);}catch(e){console.warn('Daisy Dash audio decode failed',name,e);}})).then(()=>syncMusic());
    }
    if(audioCtx.state!=='running')audioCtx.resume().then(()=>syncMusic()).catch(()=>{});
@@ -235,6 +251,15 @@ button:active{transform:translateY(1px)}button[aria-pressed="false"]{background:
   if(!sound||!audioCtx||audioCtx.state!=='running'||!audioBuffers.jump)return;
   const source=audioCtx.createBufferSource();source.buffer=audioBuffers.jump;source.connect(jumpGain);source.start();
  }
+ function stopMilestone(){
+  if(milestoneNode){const source=milestoneNode;milestoneNode=null;try{source.stop();}catch(e){}source.disconnect();}
+ }
+ function playMilestone(){
+  if(!sound||!audioCtx||audioCtx.state!=='running'||!audioBuffers.milestone)return;
+  stopMilestone();
+  const source=audioCtx.createBufferSource();source.buffer=audioBuffers.milestone;source.connect(milestoneGain);
+  milestoneNode=source;source.onended=()=>{if(milestoneNode===source){milestoneNode=null;source.disconnect();}};source.start();
+ }
  function jump(){
   if(state==='ready'||state==='over'){startGame();return;}
   unlockAudio();
@@ -242,17 +267,34 @@ button:active{transform:translateY(1px)}button[aria-pressed="false"]{background:
  }
  function loop(now){
   if(state!=='playing'){draw();return;}
-  const dt=Math.min((now-last)/16.67,2);last=now;frames+=dt;runFrame+=dt;score+=.12*dt;speed=Math.min(10.5,5+score/90);scroll+=speed*dt;
+  const dt=Math.min((now-last)/16.67,2);last=now;frames+=dt;runFrame+=dt;score+=.12*dt;speed=speedForScore(score);scroll+=speed*dt;
+  scoreFlash=Math.max(0,scoreFlash-dt);
+  if(score>=nextMilestone){
+   nextMilestone=(Math.floor(score/MILESTONE_STEP)+1)*MILESTONE_STEP;
+   scoreFlash=FLASH_FRAMES;playMilestone();
+  }
   const wasAirborne=jumpY>0;jumpY+=vy*dt;vy-=.72*dt;if(jumpY<0){jumpY=0;vy=0;if(wasAirborne)landFrames=12;}if(landFrames>0)landFrames=Math.max(0,landFrames-dt);
   clouds.forEach(c=>{c.x-=speed*.22*dt;if(c.x<-80)c.x=W+30;});
   spawnIn-=dt;
   if(spawnIn<=0){
-   const type=(score>18&&Math.random()<.25)?'bull':'cactus';
-   obstacles.push({x:W+20,type,phase:0,variant:type==='cactus'?nextCactus():0});
-   // Bulls move faster and appear less often, with fair recovery space.
-   spawnIn=(type==='bull'?118:78)+Math.random()*42-speed*1.5;
+   if(!pendingObstacle)pendingObstacle=Math.random()<bullChance(score)?'bull':'cactus';
+   const type=pendingObstacle;
+   // Compare travel distances in the shared scrolling coordinate so a later,
+   // faster bull cannot catch a cactus too near the player's next jump.
+   const previous=obstacles[obstacles.length-1];
+   const nextTravel=(W+20-209)/obstacleMultiplier(type);
+   const previousTravel=previous?(previous.x-209)/obstacleMultiplier(previous.type):0;
+   const gap=nextTravel-previousTravel;
+   const safeGap=44*Math.min(MAX_SPEED,speed+.35);
+   if(previous&&gap<safeGap){
+    spawnIn=Math.max(1,(safeGap-gap)/speed);
+   }else{
+    obstacles.push({x:W+20,type,phase:0,variant:type==='cactus'?nextCactus():0});
+    pendingObstacle=null;
+    spawnIn=(type==='bull'?108:74)+Math.random()*34-speed*1.35;
+   }
   }
-  obstacles.forEach(o=>{o.x-=(speed*(o.type==='bull'?1.22:1))*dt;o.phase+=dt;});
+  obstacles.forEach(o=>{o.x-=speed*obstacleMultiplier(o.type)*dt;o.phase+=dt;});
   obstacles=obstacles.filter(o=>o.x>-100);
   const px=145,playerLeft=px+12,playerRight=px+64,playerBottom=ground-jumpY-4;
   for(const o of obstacles){
@@ -268,9 +310,9 @@ button:active{transform:translateY(1px)}button[aria-pressed="false"]{background:
  const soundBtn=document.getElementById('sound'),musicBtn=document.getElementById('music');
  function updateAudioButtons(){soundBtn.textContent='SOUND: '+(sound?'ON':'OFF');musicBtn.textContent='MUSIC: '+(music?'ON':'OFF');soundBtn.setAttribute('aria-pressed',String(sound));musicBtn.setAttribute('aria-pressed',String(music));}
  updateAudioButtons();
- soundBtn.addEventListener('click',()=>{sound=!sound;localStorage.setItem('DaisyDashSound',sound?'on':'off');unlockAudio();updateAudioButtons();});
+ soundBtn.addEventListener('click',()=>{sound=!sound;if(!sound)stopMilestone();localStorage.setItem('DaisyDashSound',sound?'on':'off');unlockAudio();updateAudioButtons();});
  musicBtn.addEventListener('click',()=>{music=!music;localStorage.setItem('DaisyDashMusic',music?'on':'off');unlockAudio();syncMusic();updateAudioButtons();});
- document.addEventListener('visibilitychange',()=>{if(document.hidden){stopMusic();}else if(state==='playing'){last=performance.now();syncMusic();}});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){stopMusic();stopMilestone();}else if(state==='playing'){last=performance.now();syncMusic();}});
  window.addEventListener('keydown',e=>{if(e.code==='Space'||e.code==='ArrowUp'){e.preventDefault();jump();}});
  draw();
 })();
